@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Excelの消費税8%を点検｜食料品1%対応（無料）</title>
+<meta name="description" content="自作のExcel請求書・受注表・価格表に埋め込まれた消費税8%の数式を見つけます。2027年4月からの食料品1%への切り替え準備に。ファイルは送信されません。">
+<style>
+:root{--ink:#1d2420;--sub:#5b665f;--line:#d5dcd7;--bg:#f6f8f6;--card:#fff;--green:#1f6b45;--soft:#e4f0e8;--red:#a63a24;--redsoft:#fbeae5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Yu Gothic UI","Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:860px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:clamp(24px,4.4vw,34px);line-height:1.35;margin:0 0 12px;text-wrap:balance}
+h2{font-size:20px;margin:36px 0 10px}
+p{margin:0 0 12px}.sub{color:var(--sub)}
+.drop{display:block;border:2px dashed #9db3a6;border-radius:10px;background:var(--card);padding:34px 20px;text-align:center;cursor:pointer;margin:22px 0 10px}
+.drop:hover,.drop.over{border-color:var(--green);background:var(--soft)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop:focus-within{outline:3px solid var(--green);outline-offset:3px}
+.drop strong{display:block;font-size:19px}
+.msg{border-radius:8px;padding:12px 16px;margin:12px 0;background:var(--redsoft);color:var(--red)}
+.ok{background:var(--soft);color:var(--green)}
+.total{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:baseline;margin:0 0 6px}
+.total b{font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;margin:8px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:9px 14px;border-top:1px solid var(--line);vertical-align:top}
+thead th{border-top:0;background:#eef2ef;font-weight:600;white-space:nowrap}
+td code{font:13.5px/1.6 Consolas,monospace;overflow-wrap:anywhere}td.cell{white-space:nowrap;font-variant-numeric:tabular-nums}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:11px 20px;background:var(--green);color:#fff;cursor:pointer}
+button.quiet{background:#fff;color:var(--green);box-shadow:inset 0 0 0 1.5px var(--green)}
+button:focus-visible,input:focus-visible{outline:3px solid #7fb497;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+label.date{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+label.date span{min-width:140px;font-weight:600}
+label.date input{font:inherit;width:110px;padding:7px 10px;border:1px solid #9db3a6;border-radius:6px;text-transform:uppercase}
+footer{margin-top:48px;border-top:1px solid var(--line);padding-top:18px;font-size:14px;color:var(--sub)}
+fieldset{border:1px solid var(--line);border-radius:8px;background:var(--card);margin:14px 0;padding:8px 16px 14px}legend{font-weight:600;padding:0 6px}
+.pick{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.pick input{width:20px;height:20px;accent-color:var(--green)}.pick code{font:13.5px/1.6 Consolas,monospace;overflow-wrap:anywhere}.ask{color:var(--red);font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<p class="back"><a href="index.html">このサイトの最初のページ</a>　<a href="naoshikata.html">手で直す方法</a></p>
+<h1>Excelに残る「8%」を点検</h1>
+<p>2027年4月1日から2年間、食料品の消費税は8%から1%になります。レジは対応しても、<strong>自分で作ったExcelの「×1.08」は自動では変わりません。</strong></p>
+<p class="sub">請求書・受注表・価格表などのファイルを選ぶと、直す必要がある場所をセル番号つきで一覧にします。ファイルはこの画面の中だけで読み取り、どこにも送信しません。</p>
+<label class="drop" id="drop"><input type="file" id="file" accept=".xlsx,.xlsm"><strong>Excelファイルを選ぶ</strong><span class="sub">ここにドラッグしても読み込めます（.xlsx / .xlsm）</span></label>
+<p class="sub">Googleスプレッドシートは「ファイル → ダウンロード → Microsoft Excel」で保存してから選んでください。</p>
+<div id="error" class="msg" role="alert" hidden></div>
+<section id="result" aria-live="polite" hidden></section>
+<section id="fixer" hidden></section>
+<footer>
+<p>税率と期間の根拠：<a href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/zeiritsuhikisage.htm">国税庁「消費税率引下げ特設サイト」</a>（令和8年法律第102号）。酒類・外食は10%、定期購読の新聞は8%のままです。税率は請求日ではなく、商品を引き渡した日で決まります。2027年1月1日より前に結び、4月1日より前に代金を受け取った定期供給契約や、一部の通信販売などは、4月以降も8%です。</p>
+<p>このツールは数式の点検を助けるもので、すべての箇所を見つける保証はありません。マクロ（VBA）の中、画像、グラフの文字は点検しません。どの商品が1%になるか、どの申告方法を選ぶかは、税務署か税理士に確認してください。</p>
+</footer>
+</main>
+<script>/* Excel(.xlsx/.xlsm)に埋め込まれた軽減税率8%を探し、取引日で1%へ切り替わる数式に直す。
+   ブラウザとNode.jsの両方で動く。外部通信・外部ライブラリなし。 */
+(function (root) {
+  "use strict";
+  const utf8 = new TextDecoder("utf-8");
+  const enc = new TextEncoder();
+  const START = "DATE(2027,4,1)"; // 令和8年法律第102号: 2027-04-01 〜 2029-03-31 は1%
+  const END = "DATE(2029,4,1)";
+
+  // ---------- ZIP ----------
+  async function pipe(bytes, stream) {
+    return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  }
+  const CRC = new Uint32Array(256).map((_, n) => {
+    for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+    return n >>> 0;
+  });
+  function crc32(bytes) {
+    let c = 0xffffffff;
+    for (const b of bytes) c = CRC[(c ^ b) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function readZip(buffer) {
+    const bytes = new Uint8Array(buffer);
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (bytes.length > 8 && view.getUint32(0) === 0xd0cf11e0)
+      throw new Error("古い形式（.xls）か、パスワード付きのファイルです。Excelで開き、パスワードを外して「.xlsx」で保存し直してください。");
+    let end = bytes.length - 22;
+    while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < 0) throw new Error("Excelファイル（.xlsx / .xlsm）として読めませんでした。");
+    const count = view.getUint16(end + 10, true);
+    let at = view.getUint32(end + 16, true);
+    if (count === 0xffff || at === 0xffffffff) throw new Error("ファイルが大きすぎて対応していません。");
+    const entries = [];
+    for (let i = 0; i < count; i++) {
+      if (view.getUint32(at, true) !== 0x02014b50) throw new Error("ファイルが壊れている可能性があります。");
+      const nameLen = view.getUint16(at + 28, true);
+      const local = view.getUint32(at + 42, true);
+      const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+      const size = view.getUint32(at + 20, true);
+      entries.push({
+        name: utf8.decode(bytes.subarray(at + 46, at + 46 + nameLen)),
+        method: view.getUint16(at + 10, true), crc: view.getUint32(at + 16, true),
+        rawSize: view.getUint32(at + 24, true), data: bytes.subarray(start, start + size),
+      });
+      at += 46 + nameLen + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+    }
+    return entries;
+  }
+  async function entryText(entry) {
+    if (entry.method === 0) return utf8.decode(entry.data);
+    if (entry.method !== 8) throw new Error("対応していない圧縮形式です。");
+    return utf8.decode(await pipe(entry.data, new DecompressionStream("deflate-raw")));
+  }
+  async function replaceEntry(entry, text) {
+    const raw = enc.encode(text);
+    return { name: entry.name, method: 8, crc: crc32(raw), rawSize: raw.length,
+      data: await pipe(raw, new CompressionStream("deflate-raw")) };
+  }
+  function writeZip(entries) {
+    const parts = [], central = [];
+    let offset = 0;
+    for (const e of entries) {
+      const name = enc.encode(e.name);
+      const header = (size) => {
+        const v = new DataView(new ArrayBuffer(size));
+        const o = size === 30 ? 4 : 6;
+        v.setUint32(0, size === 30 ? 0x04034b50 : 0x02014b50, true);
+        if (size === 46) { v.setUint16(4, 20, true); v.setUint32(42, offset, true); }
+        v.setUint16(o, 20, true); v.setUint16(o + 2, 0x0800, true); v.setUint16(o + 4, e.method, true);
+        v.setUint16(o + 8, 0x21, true); // 1980-01-01
+        v.setUint32(o + 10, e.crc, true); v.setUint32(o + 14, e.data.length, true);
+        v.setUint32(o + 18, e.rawSize, true); v.setUint16(o + 22, name.length, true);
+        return new Uint8Array(v.buffer);
+      };
+      parts.push(header(30), name, e.data);
+      central.push(header(46), name);
+      offset += 30 + name.length + e.data.length;
+    }
+    const size = central.reduce((n, p) => n + p.length, 0);
+    const v = new DataView(new ArrayBuffer(22));
+    v.setUint32(0, 0x06054b50, true);
+    v.setUint16(8, entries.length, true); v.setUint16(10, entries.length, true);
+    v.setUint32(12, size, true); v.setUint32(16, offset, true);
+    const all = [...parts, ...central, new Uint8Array(v.buffer)];
+    const out = new Uint8Array(offset + size + 22);
+    let p = 0;
+    for (const part of all) { out.set(part, p); p += part.length; }
+    return out;
+  }
+
+  // ---------- XML ----------
+  const unesc = (s) => s.replace(/&(#x[\da-f]+|#\d+|lt|gt|quot|apos|amp);/gi, (_, k) =>
+    k[0] === "#" ? String.fromCodePoint(k[1].toLowerCase() === "x" ? parseInt(k.slice(2), 16) : +k.slice(1))
+      : { lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" }[k.toLowerCase()]);
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const attr = (tag, name) => { const m = new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(tag); return m ? unesc(m[1]) : null; };
+  const texts = (xml) => [...xml.replace(/<rPh[\s\S]*?<\/rPh>/g, "").matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => unesc(m[1])).join("");
+  const CELL = /<c(\s[^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+  const FORMULA = /<f(\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/f>)/;
+
+  // ---------- 税率の検出 ----------
+  const LABEL = /(?:^|[^\d.０-９．])(?:8|８)\s*[%％]|軽減(?:税率|８|8)|1\.08/;
+  const NATIONAL = /(^|[^\d.])(6\.240*(?!\d)|0?\.06240*(?!\d))/;
+  // 触れてはいけない部分: 文字列、シート名、列名[ ]、配列定数{ }、このツールで直した式
+  const PROTECTED = /"(?:[^"]|"")*"|'(?:[^']|'')*'|\[[^\]]*\]|\{[^}]*\}|IF\(AND\([^()]*>=DATE\(2027,4,1\),[^()]*<DATE\(2029,4,1\)\),(?:1%|1\.01),(?:8%|\$[A-Z]{1,3}\$\d+)\)/g;
+  const TOKEN = /(^|[^\w.$:!])(8\/10[08](?![\d.])|108%|1\.080*|0?\.080*|8%|108|\$[A-Z]{1,3}\$\d+)(?![\w.%:!(])/g;
+  const CRITERIA = /^(SUMIFS?|COUNTIFS?|AVERAGEIFS?|SUMPRODUCT|FILTER|MATCH|XMATCH|[VHX]?LOOKUP|SWITCH|DSUM)$/i;
+  const mask = (formula) => formula.replace(PROTECTED, (s) => "\u0001".repeat(s.length));
+
+  function enclosingFunction(text, at) {
+    for (let i = at - 1, depth = 0; i >= 0; i--) {
+      if (text[i] === ")") depth++;
+      else if (text[i] === "(" && depth-- === 0) return (/([A-Z.]+)$/i.exec(text.slice(0, i)) || ["", ""])[1];
+    }
+    return "";
+  }
+  /* 数式中の税率を { at, token, criteria, sure } の一覧で返す。rateCells: 0.08か1.08が入ったセル（"$F$13" → 値） */
+  function findRates(formula, rateCells = new Map()) {
+    if (NATIONAL.test(formula)) return [];
+    const text = mask(formula), out = [];
+    for (const m of text.matchAll(TOKEN)) {
+      const token = m[2], at = m.index + m[1].length, after = text.slice(at + token.length).trimStart(), before = text.slice(0, at).trimEnd().slice(-1);
+      if (token[0] === "$" && !rateCells.has(token)) continue;
+      if (token === "108" && before !== "/" && !/^\/\s*100(?!\d)/.test(after)) continue; // 108個などを除く
+      const compared = /[=<>]/.test(before) || /^[=<>]/.test(after);
+      const argument = /[(,]/.test(before) && /^[,)]/.test(after) && CRITERIA.test(enclosingFunction(text, at));
+      out.push({ at, token, criteria: compared || argument, sure: /^(1\.08|108|8\/108)/.test(token) });
+    }
+    return out;
+  }
+  function replaceRates(formula, make, rateCells) {
+    let text = "", last = 0;
+    for (const { at, token } of findRates(formula, rateCells)) { text += formula.slice(last, at) + make(token); last = at + token.length; }
+    return text + formula.slice(last);
+  }
+  function rateExpression(date, rateCells = new Map()) {
+    const when = `AND(${date}>=${START},${date}<${END})`, rate = `IF(${when},1%,8%)`;
+    return (token) => {
+      if (token[0] === "$") return `IF(${when},${rateCells.get(token) > 1 ? "1.01" : "1%"},${token})`;
+      if (token === "8/108") return `(100*${rate})/(100+100*${rate})`;
+      if (token === "108") return `(100+100*${rate})`;
+      return token.startsWith("1.08") || token === "108%" ? `(1+${rate})` : rate;
+    };
+  }
+  const near = (value, target) => value !== null && value !== "" && Math.abs(Number(value) - target) < 1e-9;
+  const column = (cell) => cell.replace(/\d/g, ""), rowOf = (cell) => Number(cell.replace(/\D/g, ""));
+  const columnNumber = (name) => [...name].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
+
+  function readCells(xml, shared) {
+    const cells = new Map();
+    for (const [, tag, body = ""] of xml.matchAll(CELL)) {
+      const f = FORMULA.exec(body), type = attr(tag, "t"), raw = (/<v>([\s\S]*?)<\/v>/.exec(body) || [])[1] ?? null;
+      const isText = ["s", "str", "inlineStr"].includes(type);
+      cells.set(attr(tag, "r"), {
+        text: type === "s" ? shared[Number(raw)] || "" : type === "inlineStr" ? texts(body) : type === "str" ? unesc(raw || "") : null,
+        number: !isText && type !== "b" && type !== "e" && raw !== null ? Number(raw) : null,
+        formula: f ? unesc(f[2] || "") : null, kind: f && attr(f[1] || "", "t"), si: f && attr(f[1] || "", "si"), ref: f && attr(f[1] || "", "ref"),
+      });
+    }
+    return cells;
+  }
+  async function open(buffer) {
+    const entries = readZip(buffer);
+    const byName = new Map(entries.map((e) => [e.name, e]));
+    const read = async (name) => (byName.has(name) ? entryText(byName.get(name)) : "");
+    const workbook = await read("xl/workbook.xml");
+    if (!workbook) throw new Error("Excelファイル（.xlsx / .xlsm）として読めませんでした。");
+    const rels = new Map([...(await read("xl/_rels/workbook.xml.rels")).matchAll(/<Relationship\s[^>]*>/g)]
+      .map((m) => [attr(m[0], "Id"), attr(m[0], "Target")]));
+    const shared = [...(await read("xl/sharedStrings.xml")).matchAll(/<si(?:\s[^>]*)?>([\s\S]*?)<\/si>|<si\/>/g)].map((m) => texts(m[1] || ""));
+    const sheets = [];
+    for (const m of workbook.matchAll(/<sheet\s[^>]*>/g)) {
+      const target = rels.get(attr(m[0], "r:id")) || "";
+      const path = target.startsWith("/") ? target.slice(1) : "xl/" + target;
+      if (!byName.has(path) || !path.includes("worksheets")) continue;
+      const xml = await read(path);
+      if (!/<sheetData[\s/>]/.test(xml)) sheets.length = 0;
+      else { sheets.push({ name: attr(m[0], "name"), path, xml, cells: readCells(xml, shared) }); continue; }
+      break;
+    }
+    if (!sheets.length) throw new Error("このファイルの保存形式には対応していません。Excelで開き、「名前を付けて保存」で .xlsx に保存し直してください。");
+    for (const s of sheets) s.rateCells = new Map([...s.cells].filter(([, c]) => c.formula === null && (near(c.number, 0.08) || near(c.number, 1.08)))
+      .map(([ref, c]) => [`$${column(ref)}$${rowOf(ref)}`, c.number]));
+    return { entries, byName, workbook, sheets };
+  }
+
+  function scanSheet({ name, xml, cells, rateCells }) {
+    const found = [];
+    const push = (cell, kind, detail, extra) => found.push({ sheet: name, cell, kind, detail, auto: false, ...extra });
+    const headers = [...cells].filter(([, c]) => c.text && /税率|消費税/.test(c.text)).map(([ref]) => ref);
+    const nearHeader = (ref) => headers.some((h) => (column(h) === column(ref) && rowOf(h) < rowOf(ref)) ||
+      (rowOf(h) === rowOf(ref) && columnNumber(column(h)) < columnNumber(column(ref)) && columnNumber(column(ref)) - columnNumber(column(h)) <= 3));
+    for (const [cell, c] of cells) {
+      if (c.formula !== null) {
+        const where = c.kind === "shared" && c.ref ? c.ref : cell, shown = "=" + c.formula, rates = findRates(c.formula, rateCells);
+        const strings = [...c.formula.matchAll(/"((?:[^"]|"")*)"/g)].map((s) => s[1]);
+        const grouped = strings.some((s) => LABEL.test(s)) && [...mask(c.formula).matchAll(/([A-Z.]+)\(/gi)].some((m) => CRITERIA.test(m[1]));
+        if (NATIONAL.test(c.formula)) push(where, "national", shown);
+        else if (rates.some((r) => r.criteria) || grouped) push(where, "criteria", shown);
+        else if (rates.length) push(where, "formula", shown, { auto: c.kind !== "array" && c.kind !== "dataTable", sure: rates.every((r) => r.sure) });
+        if (/\{[^}]*(1\.08|0?\.08|8%)[^}]*\}/.test(c.formula)) push(where, "lookup", shown);
+        else if (!grouped && strings.some((s) => LABEL.test(s))) push(where, "formulaText", shown);
+      } else if (c.text !== null) {
+        const hit = LABEL.exec(c.text);
+        if (hit) push(cell, "label", hit[0].trim());
+      } else if (near(c.number, 0.08) || near(c.number, 1.08) || (c.number === 8 && nearHeader(cell))) push(cell, "rate", String(c.number));
+    }
+    for (const m of xml.matchAll(/<dataValidation\s([^>]*)>([\s\S]*?)<\/dataValidation>/g))
+      if (LABEL.test(unesc(m[2])) || /0\.08/.test(m[2])) push(attr(m[1], "sqref"), "dropdown", unesc((/<formula1>([\s\S]*?)<\/formula1>/.exec(m[2]) || [])[1] || ""));
+    return found;
+  }
+  async function scanBook(book) {
+    const findings = book.sheets.flatMap(scanSheet);
+    for (const m of book.workbook.matchAll(/<definedName\s([^>]*)>([\s\S]*?)<\/definedName>/g))
+      if (findRates(unesc(m[2])).length) findings.push({ sheet: "（名前の定義）", cell: attr(m[1], "name"), kind: "name", detail: "=" + unesc(m[2]), auto: false });
+    for (const e of book.entries.filter((x) => /^xl\/tables\/.*\.xml$/.test(x.name)))
+      for (const m of (await entryText(e)).matchAll(/<calculatedColumnFormula[^>]*>([\s\S]*?)<\/calculatedColumnFormula>/g))
+        if (findRates(unesc(m[1])).length) findings.push({ sheet: "（テーブルの列）", cell: "新しい行", kind: "table", detail: "=" + unesc(m[1]), auto: false });
+    return findings;
+  }
+  async function scan(buffer) {
+    const book = await open(buffer);
+    return { sheets: book.sheets.map((s) => s.name), findings: await scanBook(book), hasMacro: book.byName.has("xl/vbaProject.bin") };
+  }
+
+  // ---------- 修正 ----------
+  const DATE_MIN = 43739, DATE_MAX = 51136; // 2019-10-01（軽減税率の開始）〜 2039-12-31
+  function usesToday(cells, ref, depth = 0) {
+    const c = cells.get(ref);
+    if (!c || !c.formula || depth > 8) return false;
+    if (/\b(TODAY|NOW)\(/i.test(c.formula)) return true;
+    return [...mask(c.formula).matchAll(/\$?([A-Z]{1,3})\$?(\d+)/g)].some((m) => usesToday(cells, m[1] + m[2], depth + 1));
+  }
+  const list = (items) => items.slice(0, 5).join("、") + (items.length > 5 ? ` ほか${items.length - 5}か所` : "");
+
+  /* plan: { シート名: { date: "A"（行ごとの納品日の列）または "F3"（シートに1つ）, cells: ["F5:F10", ...] } }
+     cells は scan() が auto: true で返したセルから、利用者が税率だと確かめたものだけを渡す */
+  async function fix(buffer, plan) {
+    const book = await open(buffer), findings = await scanBook(book);
+    const blocked = findings.filter((f) => f.kind === "criteria");
+    if (blocked.length) throw new Error(`税率ごとに集計・判定している数式があります（${list(blocked.map((f) => `${f.sheet} ${f.cell}`))}）。1%の行がどこにも集計されなくなるため、先に1%の欄を足す必要があります。ファイルは変更していません。`);
+    const changes = [], warnings = [], changed = new Map();
+    for (const sheet of book.sheets) {
+      const { date = "", cells: chosen = [] } = plan[sheet.name] || {}, where = date.trim().toUpperCase().replace(/\$/g, "");
+      if (!chosen.length) continue;
+      const perRow = /^[A-Z]{1,3}$/.test(where);
+      if (!perRow && !/^[A-Z]{1,3}\d+$/.test(where)) throw new Error(`「${sheet.name}」の納品日の場所は、列（例: A）かセル（例: F3）で指定してください。`);
+      const wanted = new Set(chosen), shared = new Set(), targets = [];
+      for (const [ref, c] of sheet.cells) if (c.kind === "shared" && c.ref && wanted.has(c.ref)) shared.add(c.si);
+      for (const [ref, c] of sheet.cells) if (c.formula !== null && (c.kind === "shared" ? shared.has(c.si) || wanted.has(ref) : wanted.has(ref))) targets.push(ref);
+      const dateCells = perRow ? targets.map((ref) => where + rowOf(ref)) : [where];
+      const today = dateCells.filter((d) => usesToday(sheet.cells, d));
+      if (today.length) throw new Error(`「${sheet.name}」の ${list(today)} は「今日の日付」を使っています。開く日によって過去の金額が変わるため、納品日を直接入力した場所を指定してください。`);
+      const blank = [], wrong = [];
+      for (const d of dateCells) {
+        const c = sheet.cells.get(d);
+        if (!c || (c.number === null && !c.text)) blank.push(d);
+        else if (c.number === null || c.number < DATE_MIN || c.number > DATE_MAX) wrong.push(d);
+      }
+      if (wrong.length) throw new Error(`「${sheet.name}」の ${list(wrong)} は、Excelの日付として入っていません（文字、月だけ、20270405のような数字など）。日付に直すか、別の場所を指定してください。`);
+      if (blank.length) warnings.push(`「${sheet.name}」の ${list(blank)} は納品日が空欄です。日付を入れるまで8%で計算されます。`);
+      const xml = sheet.xml.replace(CELL, (all, tag, body = "") => {
+        const ref = attr(tag, "r"), c = sheet.cells.get(ref);
+        if (!c.formula || !(wanted.has(ref) || (c.kind === "shared" && c.ref && wanted.has(c.ref)))) return all;
+        if (c.kind === "array" || c.kind === "dataTable" || !findRates(c.formula, sheet.rateCells).length) return all;
+        const place = perRow ? `$${where}${rowOf(ref)}` : `$${column(where)}$${rowOf(where)}`;
+        const after = replaceRates(c.formula, rateExpression(place, sheet.rateCells), sheet.rateCells);
+        changes.push({ sheet: sheet.name, cell: (c.kind === "shared" && c.ref) || ref, before: "=" + c.formula, after: "=" + after });
+        const f = FORMULA.exec(body);
+        return `<c${tag.replace(/\st="[^"]*"/, "")}>${body.replace(FORMULA, () => `<f${f[1] || ""}>${esc(after)}</f>`).replace(/<v>[\s\S]*?<\/v>/, "")}</c>`;
+      });
+      if (xml !== sheet.xml) changed.set(sheet.path, xml);
+    }
+    if (!changes.length) throw new Error("直す数式が選ばれていません。税率の数式にチェックを入れてください。");
+    if (findings.some((f) => f.kind === "table")) warnings.push("テーブルに新しい行を足すと、古い8%の数式が入ります。直した行の数式を、列全体へコピーしてください。");
+    let workbook = book.workbook.replace(/\sfullCalcOnLoad="[^"]*"/, "");
+    workbook = /<calcPr/.test(workbook) ? workbook.replace("<calcPr", '<calcPr fullCalcOnLoad="1"')
+      : workbook.replace(/(<\/definedNames>|<\/sheets>)(?![\s\S]*<\/definedNames>)/, '$1<calcPr fullCalcOnLoad="1"/>');
+    changed.set("xl/workbook.xml", workbook);
+    const entries = [];
+    for (const e of book.entries) entries.push(changed.has(e.name) ? await replaceEntry(e, changed.get(e.name)) : e);
+    return { bytes: writeZip(entries), changes, warnings };
+  }
+
+  const api = { scan, fix, findRates, replaceRates };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.Tax1 = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+</script>
+<script>
+const PRO = false;
+const $ = (id) => document.getElementById(id);
+const KINDS = {
+  formula: ["数式の中の8%", "納品日で1%と8%が切り替わる数式に直せます。手数料や値引率の8%が混ざっていないか確認してください"],
+  criteria: ["税率で集計・判定している数式", "数式だけ直すと、1%の行がどこにも集計されなくなります。先に1%の欄を足すため、自動では直しません"],
+  lookup: ["数式の中の税率一覧 { }", "Excelの決まりで日付の式を入れられないため、手で直します"],
+  rate: ["税率が入ったセル", "1%に書き換えると、過去の取引まで1%になります。参照している数式ごと見直します"],
+  formulaText: ["数式の中の文字「8%」", "集計の区分名です。1%の区分を足します"],
+  label: ["見出し・区分の文字", "1%の欄を足します。4月をまたぐ請求書は8%と1%の両方が必要です"],
+  dropdown: ["選択リスト", "選択肢に1%を足します"],
+  national: ["国税分6.24%の計算", "1%のうち国税分は0.78%です。申告に使う表は税理士に確認してください"],
+  name: ["名前の定義", "定義と、使っている数式を見直します"],
+  table: ["テーブルの列の数式", "新しい行にも古い数式が入るため、列の数式を直します"],
+};
+let current = null;
+const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
+function fail(error) { $("error").textContent = error.message; $("error").hidden = false; }
+
+function table(items) {
+  const box = el("div", undefined, "scroll"), t = el("table"), head = el("tr");
+  for (const h of ["シート", "セル", "見つかった内容"]) head.append(Object.assign(el("th", h), { scope: "col" }));
+  t.append(el("thead")); t.tHead.append(head);
+  const body = el("tbody");
+  for (const f of items) {
+    const tr = el("tr"), detail = el("td"); detail.append(el("code", f.detail));
+    tr.append(el("td", f.sheet), el("td", f.cell, "cell"), detail); body.append(tr);
+  }
+  t.append(body); box.append(t); return box;
+}
+function report(result) {
+  const lines = ["【Excel 1%なおし 点検結果】", `シート: ${result.sheets.length}枚${result.hasMacro ? "／マクロあり" : ""}`];
+  for (const [kind, [title]] of Object.entries(KINDS)) {
+    const items = result.findings.filter((f) => f.kind === kind);
+    if (items.length) lines.push(`■ ${title}: ${items.length}か所`, ...items.map((f) => `  ${f.sheet}!${f.cell}  ${f.detail}`));
+  }
+  return lines.join("\n");
+}
+function show(result) {
+  const box = $("result"); box.replaceChildren(el("h2", "点検結果")); box.hidden = false;
+  if (result.hasMacro) box.append(el("p", "このファイルにはマクロがあります。マクロの中の税率は点検していないので、別に確認が必要です。", "msg"));
+  if (!result.findings.length) { box.append(el("p", "このツールで分かる8%は見つかりませんでした。8%を使っていないという保証ではありません。税率を別のファイルから読んでいる場合は、そのファイルも点検してください。", "msg ok")); return; }
+  const auto = result.findings.filter((f) => f.auto).length, total = el("p", undefined, "total");
+  total.append(el("b", String(result.findings.length)), el("span", `か所見つかりました（うち${PRO ? "自動で直せる" : "書き換えて直せる"}数式 ${auto}か所、確認しながら直す箇所 ${result.findings.length - auto}か所）`));
+  box.append(total);
+  for (const [kind, [title, advice]] of Object.entries(KINDS)) {
+    const items = result.findings.filter((f) => f.kind === kind);
+    if (items.length) box.append(el("h2", `${title}（${items.length}）`), el("p", advice, "sub"), table(items));
+  }
+  const row = el("div", undefined, "row"), copy = el("button", "点検結果をコピー", "quiet"), done = el("span", "", "sub");
+  done.setAttribute("role", "status");
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(report(result)); done.textContent = "コピーしました。中身はシート名・セル番号・数式です。取引先名や金額が含まれていないか、送る前に確認してください。"; }
+    catch { done.textContent = "コピーできませんでした。表を選んでコピーしてください。"; }
+  };
+  row.append(copy, done); box.append(row);
+}
+function showFixer(result) {
+  const auto = result.findings.filter((f) => f.auto), names = [...new Set(auto.map((f) => f.sheet))], box = $("fixer");
+  box.replaceChildren(); box.hidden = !PRO || !names.length; if (box.hidden) return;
+  box.append(el("h2", "数式を直す"));
+  if (result.findings.some((f) => f.kind === "criteria")) { box.append(el("p", "税率ごとに集計している数式があるため、このファイルは自動では直せません。点検結果をコピーして、出品者へ送ってください。", "msg")); return; }
+  box.append(el("p", "食料品の消費税の数式にだけチェックを入れてください。手数料・値引率の8%や、4月以降も8%が残る取引の行は外します。"),
+    el("p", "納品日（引渡日）の場所は、行ごとにあるなら列の文字（例: A）、シートに1つならセル番号（例: F3）です。請求日では正しく切り替わりません。3月分と4月分が混ざる請求書は、行ごとの納品日が必要です。"));
+  const forms = names.map((name) => {
+    const field = el("fieldset"), date = el("label", undefined, "date"), input = el("input");
+    input.maxLength = 8; input.placeholder = "A"; date.append(el("span", "納品日の場所"), input); field.append(el("legend", name), date);
+    const checks = auto.filter((f) => f.sheet === name).map((f) => {
+      const line = el("label", undefined, "pick"), c = el("input"); c.type = "checkbox"; c.checked = f.sure; c.value = f.cell;
+      line.append(c, el("b", f.cell), el("code", f.detail)); if (!f.sure) line.append(el("span", "税率か確認", "ask")); field.append(line); return c;
+    });
+    box.append(field); return { name, input, checks };
+  });
+  const go = el("button", "直したファイルを保存"), out = el("div"), row = el("div", undefined, "row"); out.setAttribute("aria-live", "polite"); row.append(go); box.append(row, out);
+  go.onclick = async () => {
+    out.replaceChildren(); go.disabled = true;
+    try {
+      const plan = Object.fromEntries(forms.map((f) => [f.name, { date: f.input.value, cells: f.checks.filter((c) => c.checked).map((c) => c.value) }]));
+      const fixed = await Tax1.fix(current.bytes, plan), a = el("a");
+      a.href = URL.createObjectURL(new Blob([fixed.bytes])); a.download = current.name.replace(/(\.xls[xm])$/i, "_1%対応$1"); a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      out.append(el("p", `${fixed.changes.length}か所の数式を直したファイルを作りました。元のファイルは変わっていません。使う前に、3月31日と4月1日の納品日を入れて金額を確かめてください。`, "msg ok"));
+      const left = forms.flatMap((f) => f.checks.filter((c) => !c.checked).map((c) => `${f.name} ${c.value}`));
+      if (left.length) out.append(el("p", `チェックを外した ${left.join("、")} は8%のままです。税率の数式が混ざっていないか、もう一度確認してください。`, "msg"));
+      for (const w of fixed.warnings) out.append(el("p", w, "msg"));
+      out.append(table(fixed.changes.map((c) => ({ sheet: c.sheet, cell: c.cell, detail: c.after }))));
+    } catch (error) { out.append(el("p", error.message, "msg")); }
+    go.disabled = false;
+  };
+}
+async function load(file) {
+  if (!file) return;
+  $("error").hidden = $("result").hidden = $("fixer").hidden = true;
+  try {
+    const bytes = await file.arrayBuffer(), result = await Tax1.scan(bytes);
+    current = { bytes, name: file.name }; show(result); showFixer(result);
+  } catch (error) { fail(error); }
+}
+$("file").onchange = (e) => { load(e.target.files[0]); e.target.value = ""; };
+const drop = $("drop");
+for (const type of ["dragover", "dragleave", "drop"]) drop.addEventListener(type, (e) => {
+  e.preventDefault(); drop.classList.toggle("over", type === "dragover"); if (type === "drop") load(e.dataTransfer.files[0]);
+});
+</script>
+</body>
+</html>

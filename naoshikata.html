@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Excelの消費税8%を1%に直す方法｜数式つき</title>
+<meta name="description" content="自作の請求書Excelを食料品1%に対応させる3つの方法。納品日で切り替える数式、税率表と検索関数、検索と置換の危険、合計や端数処理の落とし穴を説明します。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><nav aria-label="メニュー">
+<a href="index.html">はじめに</a>
+<a href="tenken.html">点検する</a>
+<a href="naoshikata.html" aria-current="page">直し方</a>
+<a href="itsukara.html">いつから1%</a>
+<a href="about.html">運営者</a>
+</nav></header>
+<main>
+<h1>今あるExcelの8%を1%に直す方法</h1>
+<p>飲食料品（酒類を除く）の税率は、<strong>2027年4月1日から2029年3月31日まで</strong>の引渡し分が1%です。2029年4月1日からは8%に戻ります。「8」を「1」に書き換えるのではなく、<strong>日付で切り替わる</strong>形にしておくと、3月の請求書を4月に開き直しても金額が変わりません。</p>
+<p class="src">出典: <a href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/0026008-127_qa.pdf">国税庁「消費税率引下げに関するQ＆A」問1-3・問1-8</a>（確認日 2026-12-26）</p>
+<div class="note">
+<p><strong>始める前に</strong>: ファイルをコピーして、コピーの方を直してください。下の数式の「B3」「C20」などは例です。ご自分の表のセルに置き換えてください。</p>
+</div>
+
+<h2>A. 納品日で切り替える数式</h2>
+<p>例: B3が納品日（引渡日）、C20が食料品（税率8%・1%の対象）の税抜合計です。消費税額のセルに次の式を入れます。</p>
+<pre><code id="f-a">=ROUNDDOWN(C20*IF(AND(B3&gt;=DATE(2027,4,1),B3&lt;DATE(2029,4,1)),1%,8%),0)</code></pre>
+<p>日付が空欄や文字のときに気づけるようにするなら、こちらです。</p>
+<pre><code id="f-a2">=IF(ISNUMBER(B3),ROUNDDOWN(C20*IF(AND(B3&gt;=DATE(2027,4,1),B3&lt;DATE(2029,4,1)),1%,8%),0),"納品日を入力")</code></pre>
+<p>税込の金額を出す式（価格表など）はこの形です。</p>
+<pre><code id="f-a3">=ROUNDDOWN(C20*(1+IF(AND(B3&gt;=DATE(2027,4,1),B3&lt;DATE(2029,4,1)),1%,8%)),0)</code></pre>
+<div class="scroll"><table>
+<tr><th>納品日</th><th>使われる税率</th></tr>
+<tr><td>2027年3月31日</td><td>8%</td></tr>
+<tr><td>2027年4月1日</td><td>1%</td></tr>
+<tr><td>2029年3月31日</td><td>1%</td></tr>
+<tr><td>2029年4月1日</td><td>8%</td></tr>
+</table></div>
+<ul>
+<li>請求日や <code>TODAY()</code> は使わないでください。税率は引き渡した日で決まります。</li>
+<li>1つ目の式は、納品日が空欄だと8%になります。</li>
+<li>納品日が「2027/4/5」という<strong>文字</strong>として入っていると、正しく切り替わりません。<code>=ISNUMBER(B3)</code> が TRUE なら日付（数値）です。</li>
+<li>切り捨て（ROUNDDOWN）は一例です。今お使いの端数処理に合わせてください。</li>
+</ul>
+
+<h2>B. 税率表を作って、検索関数で引く</h2>
+<p>数式があちこちにある場合は、税率を1か所にまとめると見直しが楽です。「税率表」という名前のシートを作り、次のように入れます。日付は古い順に並べます。</p>
+<div class="scroll"><table id="rate-table">
+<tr><th></th><th>A（この日から）</th><th>B（食料品の税率）</th></tr>
+<tr><th>2</th><td>2019/10/1</td><td>8%</td></tr>
+<tr><th>3</th><td>2027/4/1</td><td>1%</td></tr>
+<tr><th>4</th><td>2029/4/1</td><td>8%</td></tr>
+</table></div>
+<p>消費税額のセルの式です。最後の <code>TRUE</code> は「その日以前でいちばん新しい行を使う」という指定です。</p>
+<pre><code id="f-b">=IF(ISNUMBER(B3),ROUNDDOWN(C20*VLOOKUP(B3,税率表!$A$2:$B$4,2,TRUE),0),"納品日を入力")</code></pre>
+<p>Microsoft 365 や Excel 2021 以降なら、XLOOKUP でも書けます（<code>-1</code> は「一致が無ければ1つ小さい値」）。</p>
+<pre><code id="f-b2">=ROUNDDOWN(C20*XLOOKUP(B3,税率表!$A$2:$A$4,税率表!$B$2:$B$4,,-1),0)</code></pre>
+<p>この表は飲食料品（8%か1%）専用です。10%の商品には使いません。2019年10月1日より前の日付はエラーになります。</p>
+
+<h2>C. 検索と置換で直す場合の危険</h2>
+<p>Ctrl+H の「すべて置換」で「1.08」を「1.01」にする方法は、次の理由でおすすめしません。</p>
+<ul>
+<li>3月以前の分を開き直すと、金額まで1%に変わります。</li>
+<li>2029年4月1日に、もう一度全部を戻すことになります。</li>
+<li>「8%」を置換すると「18%」の中の8%も変わります。値引率や手数料の8%も区別されません。</li>
+<li><code>0.08</code>、<code>8/100</code>、<code>8/108</code>、税率だけを入れたセルは、「1.08」の検索では見つかりません。</li>
+</ul>
+<p>使うなら、置換ではなく「<strong>すべて検索</strong>」で場所を調べるまでにしてください。Ctrl+F の「オプション」で、検索場所を「ブック」、検索対象を「数式」にします。<a href="tenken.html">点検ツール</a>でも一覧にできます。</p>
+
+<h2>落とし穴</h2>
+<h3>合計や SUMIF の条件に8%が入っている</h3>
+<p>明細の税率が1%になっても、<code>=SUMIF(D2:D31,8%,C2:C31)</code> のような式は8%の行しか集計しません。1%の行が合計から抜けます。1%の欄を足してください。3月分と4月分が1枚に混ざる請求書（締め日が15日の場合など）は、8%・1%・10%の3つの欄が必要です。</p>
+<p>例: A列が納品日、B列が区分（「食品」か「その他」）、C列が税抜金額のとき、D2に次の式を入れて下の行へコピーします。「食品」以外の文字は10%になるので、入力の間違いに注意してください。</p>
+<pre><code id="f-d">=IF(C2="","",IF(B2="食品",IF(AND(A2&gt;=DATE(2027,4,1),A2&lt;DATE(2029,4,1)),1%,8%),10%))</code></pre>
+<p>税率ごとの税抜合計は次のとおりです。消費税額は、この合計それぞれに税率を掛けて出します。</p>
+<pre><code>=SUMIF(D2:D31,1%,C2:C31)
+=SUMIF(D2:D31,8%,C2:C31)
+=SUMIF(D2:D31,10%,C2:C31)</code></pre>
+<h3>10%のもの（酒類・外食など）は対象外</h3>
+<p>酒類や外食は10%のままです。定期購読の新聞（週2回以上発行）は8%のままです。同じファイルの中の8%や10%を、まとめて1%にしないでください。</p>
+<h3>端数処理は税率ごとに1回</h3>
+<p>インボイスの消費税額は、1枚につき税率ごとに1回だけ端数を処理します。明細の行ごとに切り捨ててから足す方法は認められていません。上の式の「C20」は、行ごとの金額ではなく<strong>税率ごとの合計</strong>にしてください。切り上げ・切り捨て・四捨五入のどれにするかは選べます。</p>
+<h3>2029年4月1日に8%へ戻る</h3>
+<p>戻るときには経過的な取扱いがありません。定期供給契約や通信販売でも、同日以後の引渡しは、契約した日にかかわらず8%です（小規模事業者の現金主義などの例外を除きます）。</p>
+<h3>見出しや選択リストの「8%」</h3>
+<p>「8%対象」という見出しや、税率の選択リストは、数式を直しても変わりません。手で直してください。</p>
+<h3>返品や値引き</h3>
+<p>2027年3月31日までに8%で販売した分が4月以降に返品された場合は、8%で計算します。返品の行に4月の日付を使うと1%になってしまうので注意してください。</p>
+<p class="src">税の扱いの出典: <a href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/0026008-127_qa.pdf">国税庁のQ＆A</a> 問1-1・問1-2・問1-5・問1-8・問2-2・問2-4、<a href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/0026008-127_pamphlet.pdf">国税庁のパンフレット</a>（確認日 2026-12-26）。数式は作り方の例です。</p>
+<h2>直したあとの確認</h2>
+<p>納品日に 2027/3/31、2027/4/1、2029/3/31、2029/4/1 の4つを順に入れ、上の表のとおりに税額が変わることを確かめてください。</p>
+<a class="big" href="tenken.html">直し残しを点検する</a>
+</main>
+<footer>
+<p>運営: AI Venture Studio。このサイトは税の個別相談ではありません。判断に迷うときは税務署か税理士に確認してください。</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,27 @@
+:root{color-scheme:light dark;--ink:#1d2420;--sub:#4f5a53;--line:#cfd8d1;--bg:#f7f9f7;--card:#fff;--accent:#1f6b45;--on-accent:#fff;--soft:#e8f1eb}
+@media (prefers-color-scheme:dark){:root{--ink:#e6ebe7;--sub:#b4bfb7;--line:#3a463e;--bg:#141815;--card:#1c221e;--accent:#8fd0ab;--on-accent:#0f1a13;--soft:#1f2d24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.8 "Yu Gothic UI","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;overflow-wrap:anywhere}
+header{border-bottom:1px solid var(--line);background:var(--card)}
+nav{display:flex;flex-wrap:wrap;gap:2px 20px;max-width:780px;margin:0 auto;padding:10px 18px}
+nav a{display:inline-block;padding:6px 0}
+nav a[aria-current]{font-weight:700;text-decoration-thickness:3px}
+main,footer{max-width:780px;margin:0 auto;padding:0 18px}
+main{padding-bottom:40px}
+footer{border-top:1px solid var(--line);color:var(--sub);padding-top:8px;padding-bottom:32px}
+h1{font-size:clamp(24px,6vw,32px);line-height:1.45;margin:30px 0 16px}
+h2{font-size:21px;line-height:1.55;margin:40px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+li{margin-bottom:6px}
+ul,ol{padding-left:1.5em}
+.big{display:block;margin:26px 0;padding:18px;border-radius:10px;background:var(--accent);color:var(--on-accent);font-size:21px;font-weight:700;text-align:center;text-decoration:none}
+.note{background:var(--soft);border-radius:8px;padding:12px 16px;margin:16px 0}
+.note p{margin:4px 0}
+.src{color:var(--sub);font-size:17px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;white-space:pre-wrap;word-break:break-all;line-height:1.7;margin:10px 0}
+code{font-family:Consolas,"MS Gothic",monospace}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0;background:var(--card)}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
